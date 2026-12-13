@@ -47,8 +47,6 @@ local json = {}
 local JSON_TEMPLATE = {}
 JSON_TEMPLATE.__index = JSON_TEMPLATE
 
-local NULL = ffi.new('void*', nil)
-
 function JSON_TEMPLATE:Encode()
 	local va = self.va
 	local refs = self.refs
@@ -57,7 +55,7 @@ function JSON_TEMPLATE:Encode()
 
 		va[i] = ref[0][ref[1]]
 
-		if va[i] == NULL then
+		if not va[i] then
 			error('Cant encode JSON_TEMPLATE due to NULLs')
 		end
 	end
@@ -108,7 +106,7 @@ local function iterate(tab, templateRefs, stringBuff, data)
 			iterate(v, templateRefs, stringBuff, copy)
 		elseif type(v) == 'string' and string.byte(v, 1) == 37 then
 			templateRefs[#templateRefs + 1] = { [0] = data, k }
-			data[k] = NULL -- Basically it will pre-allocate the copy data stuff, but youll have to change it eventually
+			-- data[k] = NULL -- Basically it will pre-allocate the copy data stuff, but youll have to change it eventually
 
 			stringBuff:put(v)
 		else
@@ -207,6 +205,7 @@ function json.encode(value)
 	end
 end
 
+---TODO: Refactor (dont use ffi for that shit)
 ---@param str string
 function json.decode(str)
 	local buffer = ffi.cast('const unsigned char*', str)
