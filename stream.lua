@@ -8,7 +8,7 @@ local encode = dt.encode
 ---@class Stream
 ---@field buffer string.buffer
 local STREAM = {}
-STREAM.__index = {}
+STREAM.__index = STREAM
 
 ---@param len integer
 ---@return ffi.cdata*
@@ -22,6 +22,10 @@ function STREAM:Read(len)
 	end
 
 	return ref
+end
+
+function STREAM:Length()
+	return #self.buffer
 end
 
 ---@param len integer
@@ -105,12 +109,15 @@ function STREAM:ReadVarLong()
 	return decode.varLong(self.buffer, true)
 end
 
-function STREAM:ReadString()
-	return decode.string(self.buffer, true)
+---@param maxLength integer?
+function STREAM:ReadString(maxLength)
+	return decode.string(self.buffer, true, maxLength)
 end
 
-function STREAM:ReadStringAsBuffer()
-	return decode.stringAsBuffer(self.buffer, true)
+---@param maxLength integer?
+---@param origBuffer POINTER?
+function STREAM:ReadStringAsBuffer(maxLength, origBuffer)
+	return decode.stringAsBuffer(self.buffer, true, maxLength, origBuffer)
 end
 
 ---@param bool boolean

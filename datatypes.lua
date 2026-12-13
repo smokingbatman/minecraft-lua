@@ -235,20 +235,19 @@ function decode.double(double)
 	return ffi.cast('double* ', uint64)[0]
 end
 
----@param buffer string.buffer | string
+---@param buffer string.buffer
 ---@param skip boolean?
+---@return integer? --Nil if cant decode it
 function decode.varInt(buffer, skip)
-	if not buffer.ref then
-		local newBuffer = stringBuffer.new()
-		newBuffer:set(buffer)
-		buffer = newBuffer
-	end
-
 	---@cast buffer string.buffer
-	local ref = buffer:ref()
+	local ref, len = buffer:ref()
 
 	local int = 0
 	for i = 0, 4 do
+		if len <= i then
+			return nil
+		end
+
 		int = bit.bor(int, bit.lshift(bit.band(ref[i], 0x7f), 7 * i))
 
 		if bit.band(ref[i], 0x80) == 0 then
@@ -259,27 +258,21 @@ function decode.varInt(buffer, skip)
 		end
 	end
 
-	if skip then
-		buffer:skip(5)
-	end
-
-	return int
+	return nil
 end
 
----@param buffer string.buffer | string
+---@param buffer string.buffer
 ---@param skip boolean?
 function decode.varLong(buffer, skip)
-	if not buffer.ref then
-		local newBuffer = stringBuffer.new()
-		newBuffer:set(buffer)
-		buffer = newBuffer
-	end
-
 	---@cast buffer string.buffer
-	local ref = buffer:ref()
+	local ref, len = buffer:ref()
 
 	local int = 0LL
 	for i = 0, 9 do
+		if len <= i then
+			return nil
+		end
+
 		int = bit.bor(int, bit.lshift(bit.band(ref[i], 0x7fLL), 7 * i))
 
 		if bit.band(ref[i], 0x80LL) == 0 then
@@ -290,16 +283,12 @@ function decode.varLong(buffer, skip)
 		end
 	end
 
-	if skip then
-		buffer:skip(10)
-	end
-
-	return int
+	return nil
 end
 
 ---@param buffer string.buffer | string
 ---@param skip boolean?
-function decode.string(buffer, skip)
+function decode.string(buffer, skip, maxLength)
 	if not buffer.ref then
 		local newBuffer = stringBuffer.new()
 		newBuffer:set(buffer)
@@ -314,20 +303,20 @@ function decode.string(buffer, skip)
 	end
 
 	local length = decode.varInt(buffer, true)
+
+	if maxLength and length then
+		length = math.min(length, maxLength)
+	end
 
 	return buffer:get(length)
 end
 
 ---In case we want C buffer, not lua string (Creating lua string is heavy)
----@param buffer string.buffer | string
+---@param buffer string.buffer
 ---@param skip boolean?
-function decode.stringAsBuffer(buffer, skip)
-	if not buffer.ref then
-		local newBuffer = stringBuffer.new()
-		newBuffer:set(buffer)
-		buffer = newBuffer
-	end
-
+---@param maxLength integer?
+---@param retBuffer POINTER?
+function decode.stringAsBuffer(buffer, skip, maxLength, retBuffer)
 	---@cast buffer string.buffer
 	if not skip then
 		local newBuffer = stringBuffer.new()
@@ -337,12 +326,20 @@ function decode.stringAsBuffer(buffer, skip)
 
 	local length = decode.varInt(buffer, true)
 
-	local ref = buffer:ref()
-	buffer:skip(length)
+	if length then
+		if maxLength then
+			length = math.min(maxLength, length)
+		end
 
-	local retBuffer = ffi.new('char[?]', length)
-	ffi.copy(retBuffer, ref, length)
-	return retBuffer
+		local ref = buffer:ref()
+		buffer:skip(length)
+
+		retBuffer = retBuffer or ffi.new('char[?]', length + 1)
+		ffi.copy(retBuffer, ref, length)
+		retBuffer[length] = 0
+
+		return retBuffer
+	end
 end
 
 decode.identifier = decode.string

@@ -208,7 +208,7 @@ end
 ---TODO: Refactor (dont use ffi for that shit)
 ---@param str string
 function json.decode(str)
-	local buffer = ffi.cast('const unsigned char*', str)
+	local buffer = ffi.new('const unsigned char[?]', #str + 1, str)
 	return json.decodeBuffer(buffer, #str)
 end
 
