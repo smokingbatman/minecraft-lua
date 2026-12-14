@@ -388,7 +388,6 @@ function SOCKET:Update()
 		if bit.band(self.pollfds[0].revents, POLLIN) ~= 0 and self.pollsize + 1 < MAX_POLL_SIZE then
 			local csock = self:Accept()
 
-
 			if csock > 0 then
 				local cantAccept = hook.Run(self, self.operations.Create, csock)
 
@@ -435,7 +434,6 @@ function SOCKET:Update()
 					end
 
 					local close = hook.Run(self, self.operations.Read, pollfd.fd)
-
 					if close then
 						hook.Run(self, self.operations.Disconnect, pollfd.fd, 3)
 

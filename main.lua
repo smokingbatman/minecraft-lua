@@ -3,6 +3,7 @@ local Socket   = require 'sockets'
 local protocol = require 'protocol'
 local Network  = require 'network'
 local json     = require 'json'
+local Login    = require 'login2'
 
 local socket   = Socket()
 local ffi      = require 'ffi'
@@ -17,17 +18,17 @@ socket:InitPoll()
 
 socket:SetTimeout(1000 / 50)
 
-protocol.loadMappings()
-protocol.loadPackets()
+protocol.load()
 
 local network = Network(socket)
 network:Attach()
 
-print(json.encode(protocol.mappings))
+local login = Login(network)
+login:Attach()
+
 while true do
 	socket:Update()
 	network:Update()
-	-- print(socket.pollsize)
 	---Do data
 end
 

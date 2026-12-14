@@ -1,30 +1,40 @@
-local dt                 = require 'datatypes'
-local mio                = require 'mio'
-local json               = require 'json'
-local ffi                = require 'ffi'
+local dt                   = require 'datatypes'
+local mio                  = require 'mio'
+local json                 = require 'json'
+local ffi                  = require 'ffi'
+local stringBuffer         = require 'string.buffer'
+local Stream               = require 'stream'
 
 ---@class protocol
-local protocol           = {}
+local protocol             = {}
 
 ---@enum connection_states
-protocol.states          = {
+protocol.states            = {
 	handshaking = 0,
 	status = 1
 }
 
-protocol.defaultState    = protocol.states.handshaking
-protocol.defaultProtocol = 777
+protocol.defaultState      = protocol.states.handshaking
+protocol.defaultProtocol   = 777
+
+---@type table<integer, true?>
+protocol.allowedProtocols  = {
+	[protocol.defaultProtocol] = true
+}
 
 ---string = packet string id (eg set_connection_state)
 ---@type table<connection_states, {toServer : table<string, PacketFabric>, toClient : table<string, PacketFabric>}>
-protocol.packets         = {}
+protocol.packets           = {}
 
----@type table<connection_states, table<integer, {toServer : table<integer, string>, toClient : table<integer, string>}>>
-protocol.mappings        = {
+---@type table<connection_states, table<integer, {toServer : table<integer, string>, toClient : table<string, integer>}>>
+protocol.mappings          = {
 	[protocol.defaultState] = {
 		[protocol.defaultProtocol] = {}
 	}
 }
+
+---@type table<integer, string>
+protocol.minecraftVersions = {}
 
 -- mapper .types.packet[2][1].type[2].mappings
 -- switch .types.packet[2][2].type[2].fields
@@ -53,14 +63,16 @@ local function parseMappings(tab, isToServer, connectionState, protocolVersion)
 		local packetName = switch[v]
 
 		if packetName and tonumber(k) then
-			protocolMappings[tonumber(k)] = packetName
+			protocolMappings[isToServer and tonumber(k) or packetName] = isToServer and packetName or tonumber(k)
 		end
 	end
 end
 
 ---@param tab table
 ---@param protocolVersion integer
-function protocol.parse(tab, protocolVersion)
+function protocol.parseMappings(tab, protocolVersion)
+	protocol.allowedProtocols[protocolVersion] = true
+
 	for k, v in pairs(tab) do
 		local connectionState = protocol.states[k]
 
@@ -109,10 +121,33 @@ function protocol.loadMappings()
 
 			if file then
 				local tab = json.decode(file:read("*a"))
-				protocol.parse(tab, tonumber(match) or 0)
+				protocol.parseMappings(tab, tonumber(match) or 0)
 			end
 		end
 	end
+end
+
+function protocol.loadVersions()
+	local file = io.open('./data/protocolVersions.json', 'r')
+
+	if file then
+		local tab = json.decode(file:read('*a'))
+
+		for k, v in ipairs(tab) do
+			local protocolVersion = v.version
+			local minecraftVersion = v.minecraftVersion
+
+			if protocol.allowedProtocols[protocolVersion] then
+				protocol.minecraftVersions[protocolVersion] = minecraftVersion
+			end
+		end
+	end
+end
+
+function protocol.load()
+	protocol.loadMappings()
+	protocol.loadVersions()
+	protocol.loadPackets()
 end
 
 function protocol.loadPackets()
@@ -127,14 +162,15 @@ function protocol.loadPackets()
 	end
 end
 
+---Maps packet id to packet fabric
 ---@param protocolVersion integer
 ---@param connectionState integer
----@param isToServer boolean
 ---@param id integer
+---@overload fun(protocolVersion : integer, connectionState : integer, isToServer : false, id : string) : integer
 ---@return PacketFabric?
-function protocol.map(protocolVersion, connectionState, isToServer, id)
+function protocol.map(protocolVersion, connectionState, id)
 	local mappings = protocol.mappings[connectionState] and protocol.mappings[connectionState][protocolVersion] and
-		protocol.mappings[connectionState][protocolVersion][(isToServer and "toServer" or "toClient")]
+		protocol.mappings[connectionState][protocolVersion].toServer
 
 	---@type string?
 	local mappedId = mappings and mappings[id]
@@ -142,12 +178,23 @@ function protocol.map(protocolVersion, connectionState, isToServer, id)
 	if not mappedId then return end
 
 	local packetGroup = protocol.packets[connectionState] and
-		protocol.packets[connectionState][(isToServer and "toServer" or "toClient")]
+		protocol.packets[connectionState].toServer
 
 	---@type PacketFabric?
 	local packet = packetGroup and packetGroup[mappedId]
 
 	return packet
+end
+
+---Maps packet to its id
+---@param protocolVersion integer
+---@param connectionState integer
+---@param packetName string
+function protocol.mapId(protocolVersion, connectionState, packetName)
+	local mappings = protocol.mappings[connectionState] and protocol.mappings[connectionState][protocolVersion] and
+		protocol.mappings[connectionState][protocolVersion].toClient
+
+	return mappings and mappings[packetName]
 end
 
 local threeBytes = ffi.new('char[3]', 0)
@@ -179,7 +226,7 @@ local function readProtocol(socket, csock, protocolVersion, connectionState)
 		return false -- Invalid packet length
 	end
 
-	local packetFabric = protocol.map(protocolVersion, connectionState, true, id)
+	local packetFabric = protocol.map(protocolVersion, connectionState, id)
 	if not packetFabric then return false end
 
 	local packet = packetFabric()
@@ -205,6 +252,30 @@ function protocol.Read(socket, csock, protocolVersion, connectionState)
 	connectionState = tonumber(connectionState) or protocol.defaultState
 
 	return readProtocol(socket, csock, protocolVersion, connectionState)
+end
+
+---@param socket LuaTCPSocket
+---@param csock integer
+---@param protocolVersion integer
+---@param connectionState INT?
+---@param packet Packet
+function protocol.Write(socket, csock, protocolVersion, connectionState, packet)
+	local id = protocol.mapId(protocolVersion, tonumber(connectionState) or -1, packet.name)
+
+	if not id then return false end
+
+	local buff = dt.encode.varInt(id)
+
+	local stream = Stream(buff)
+
+	packet:Encode(stream)
+
+	local totalLength = #buff
+
+	socket:Write(csock, dt.encode.varInt(totalLength))
+	socket:Write(csock, buff)
+
+	return true
 end
 
 return protocol

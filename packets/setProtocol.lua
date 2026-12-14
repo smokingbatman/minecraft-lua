@@ -7,8 +7,7 @@ local protocol = require 'protocol'
 ---@field ServerHost POINTER
 ---@field ServerPort INT
 ---@field NextState NextState
-
-local PACKET = Packet("packet_set_protocol")
+local PACKET = Packet('packet_set_protocol')
 
 ---@enum NextState
 PACKET.nextStates = {
@@ -37,7 +36,7 @@ function PACKET:Decode(stream)
 	self.NextState = stream:ReadVarInt()
 end
 
-protocol.addPacket(ffi.metatype('struct packet_set_protocol', PACKET), 'packet_set_protocol', protocol.states
+protocol.addPacket(ffi.metatype('struct packet_set_protocol', PACKET), PACKET.name, protocol.states
 	.handshaking, true, false)
 
 return PACKET

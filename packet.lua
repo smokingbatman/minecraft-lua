@@ -12,6 +12,10 @@ local PACKET_MIXIN = {
 ---@param socket LuaTCPSocket
 ---@param csock INT
 function PACKET_MIXIN:Read(socket, csock)
+	if self.length <= 0 then
+		return true
+	end
+
 	local buff = socket:ReadQueue(csock, self.length, true)
 
 	if buff then
@@ -22,16 +26,6 @@ function PACKET_MIXIN:Read(socket, csock)
 	end
 
 	return false
-end
-
----@param socket LuaTCPSocket
----@param csock INT
-function PACKET_MIXIN:Write(socket, csock)
-	local stream = Stream(stringBuffer.new(tonumber(self.length)))
-
-	self:Encode(stream)
-
-	socket:Write(csock, stream.buffer)
 end
 
 ---@param stream Stream
