@@ -1,6 +1,6 @@
 local ffi = require('ffi')
-local Packet = require 'packet'
-local protocol = require 'protocol'
+local Packet = require 'libs.packet'
+local protocol = require 'libs.protocol'
 
 ---@class packet_set_protocol : Packet
 ---@field ProtocolVersion INT

@@ -1,5 +1,5 @@
-local Packet = require 'packet'
-local protocol = require 'protocol'
+local Packet = require 'libs.packet'
+local protocol = require 'libs.protocol'
 
 ---@class packet_ping_start : Packet
 local PACKET = Packet('packet_ping_start')

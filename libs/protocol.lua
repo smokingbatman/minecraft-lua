@@ -1,9 +1,9 @@
-local dt                   = require 'datatypes'
-local mio                  = require 'mio'
-local json                 = require 'json'
+local dt                   = require 'libs.datatypes'
+local mio                  = require 'libs.mio'
+local json                 = require 'libs.json'
 local ffi                  = require 'ffi'
 local stringBuffer         = require 'string.buffer'
-local Stream               = require 'stream'
+local Stream               = require 'libs.stream'
 
 ---@class protocol
 local protocol             = {}
@@ -71,8 +71,6 @@ end
 ---@param tab table
 ---@param protocolVersion integer
 function protocol.parseMappings(tab, protocolVersion)
-	protocol.allowedProtocols[protocolVersion] = true
-
 	for k, v in pairs(tab) do
 		local connectionState = protocol.states[k]
 
@@ -120,6 +118,8 @@ function protocol.loadMappings()
 			local file = io.open('./protocols/' .. v)
 
 			if file then
+				print('Loaded protocol mappings from protocol', tonumber(match))
+				protocol.allowedProtocols[tonumber(match)] = true
 				local tab = json.decode(file:read("*a"))
 				protocol.parseMappings(tab, tonumber(match) or 0)
 			end

@@ -1,6 +1,6 @@
-local hook                  = require 'hooks'
-local protocol              = require 'protocol'
-local json                  = require 'json'
+local hook                  = require 'libs.hooks'
+local protocol              = require 'libs.protocol'
+local json                  = require 'libs.json'
 
 local MAX_TIME_BEFORE_CLOSE = 10
 

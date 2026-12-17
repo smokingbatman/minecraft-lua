@@ -1,9 +1,11 @@
-local hook     = require 'hooks'
-local Socket   = require 'sockets'
-local protocol = require 'protocol'
-local Network  = require 'network'
-local json     = require 'json'
-local Login    = require 'login2'
+local hook     = require 'libs.hooks'
+local Socket   = require 'libs.sockets'
+local protocol = require 'libs.protocol'
+local Network  = require 'core.network.network'
+local Login    = require 'core.network.login2'
+local item     = require 'core.types.item'
+local material = require 'core.types.material'
+local json     = require 'libs.json'
 
 local socket   = Socket()
 local ffi      = require 'ffi'
@@ -25,6 +27,14 @@ network:Attach()
 
 local login = Login(network)
 login:Attach()
+
+item.load()
+material.load()
+
+print(json.encode(material.materialData))
+
+print(item.items, #item.items)
+print(item.items[item.getId('netherite_pickaxe')].maxDurability)
 
 while true do
 	socket:Update()

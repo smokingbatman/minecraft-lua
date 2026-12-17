@@ -1,5 +1,5 @@
 local stringBuffer = require 'string.buffer'
-local Stream = require 'stream'
+local Stream = require 'libs.stream'
 
 ---@class Packet
 ---@field length INT

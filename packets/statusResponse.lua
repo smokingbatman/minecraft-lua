@@ -1,6 +1,6 @@
-local Packet    = require 'packet'
-local protocol  = require 'protocol'
-local json      = require 'json'
+local Packet    = require 'libs.packet'
+local protocol  = require 'libs.protocol'
+local json      = require 'libs.json'
 
 ---@class packet_server_info : Packet
 local PACKET    = Packet('packet_server_info')

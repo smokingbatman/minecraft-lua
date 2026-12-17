@@ -1,4 +1,4 @@
-local hook = require "hooks"
+local hook = require "libs.hooks"
 
 ---@alias INT ffi.cdata*|integer
 ---@alias FLOAT ffi.cdata*|number

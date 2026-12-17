@@ -1,6 +1,6 @@
 local ffi = require 'ffi'
 local stringBuffer = require 'string.buffer'
-local dt = require 'datatypes'
+local dt = require 'libs.datatypes'
 
 local decode = dt.decode
 local encode = dt.encode

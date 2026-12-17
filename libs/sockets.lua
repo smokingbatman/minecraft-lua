@@ -1,9 +1,9 @@
 ---@class hook
-local hook = require('hooks')
+local hook = require 'libs.hooks'
 
-require 'malloc'
+require 'libs.malloc'
 
-local stringBuffer = require('string.buffer')
+local stringBuffer = require 'string.buffer'
 
 ---@alias SOCKET_OPERATION
 ---| 0 # disconnect

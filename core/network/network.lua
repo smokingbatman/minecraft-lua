@@ -1,6 +1,6 @@
-local hook     = require "hooks"
+local hook     = require "libs.hooks"
 local ffi      = require "ffi"
-local protocol = require 'protocol'
+local protocol = require 'libs.protocol'
 ---@class socket_state : ffi.cdata*
 ---@field protocol INT
 ---@field state connection_states

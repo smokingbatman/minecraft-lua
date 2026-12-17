@@ -1,5 +1,5 @@
 local ffi = require 'ffi'
-require 'malloc'
+require 'libs.malloc'
 
 ---@class ffi.C
 local c = ffi.C
