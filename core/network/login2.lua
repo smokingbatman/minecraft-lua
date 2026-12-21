@@ -26,6 +26,7 @@ LOGIN.states                = {
 LOGIN.templateConstructor   = {
 	online = false,
 	kind = "Java",
+	description = { text = "%q" },
 	version = {
 		name = "%q",
 		protocol = "%i"
@@ -48,7 +49,7 @@ LOGIN.templateConstructor   = {
 	players = {
 		max = "%u",
 		online = "%u",
-		sample = "null" -- TODO:Serve sample too
+		sample = "[]" -- TODO:Serve sample too
 	},
 	-- favicon = "%q",
 	enforcesSecureChat = false,
@@ -80,12 +81,17 @@ function LOGIN:Attach()
 
 	hook.Add(self.network.packetHandler, 'packet_set_protocol', function(clientfd, packet)
 		local state = packet.NextState
-		if state ~= 1 and state ~= 2 and state ~= 3 or not protocol.allowedProtocols[packet.ProtocolVersion] then
+		if state ~= protocol.states.status and state ~= protocol.states.login or
+			(state == protocol.states.login and not protocol.allowedProtocols[tonumber(packet.ProtocolVersion)]) then
+			if self.network.worldTest then
+				print(string.format('[network/WARN] fd=%d handshake rejected: protocol=%d nextState=%d (expected login protocol %d)',
+					clientfd,tonumber(packet.ProtocolVersion),tonumber(state),protocol.defaultProtocol))
+			end
 			self.network:Kick(clientfd)
 			return
 		end
 
-		self.network:SetProtocol(clientfd, packet.ProtocolVersion)
+		self.network:SetProtocol(clientfd, protocol.defaultProtocol)
 		self.network:ChangeState(clientfd, state)
 
 		self:Add(clientfd, self.states.handshaked)
@@ -102,19 +108,23 @@ function LOGIN:Attach()
 		--TEST DATA
 		do
 			local NAME = "Minecraft Lua"
-			local PLAYERS = math.random(0, 9)
+			local PLAYERS = 0
+			for _, client in pairs(self.network.clients) do
+				if client.state == protocol.states.play then PLAYERS = PLAYERS + 1 end
+			end
 			local MAX_PLAYERS = 10
-			local protocolVersion = self.network.clients[clientfd].protocol
+			local protocolVersion = protocol.defaultProtocol
 			local minecraftVersion = protocol.minecraftVersions[protocolVersion] or "Unknown"
 
 			local DESCRIPTION = "Minecraft lua server!"
 			local CONTACTS = "minecraft-lua devs"
 
-			local MOTD = "MOTD SUCKS"
+			local MOTD = "Flat world test - 26.2"
 			local FAVICON = "null"
 
 			local data = self.template.data
 
+			data.description.text = DESCRIPTION
 			data.version.name = minecraftVersion
 			data.version.protocol = protocolVersion
 			data.raw.description = DESCRIPTION

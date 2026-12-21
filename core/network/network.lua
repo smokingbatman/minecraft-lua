@@ -47,6 +47,9 @@ function NETWORK:Update()
 	local time = c.time(nil)
 	for k, v in pairs(self.clients) do
 		if time - TIME_UNTIL_KICK > v.time then
+			if self.worldTest then
+				print(string.format('[network/WARN] fd=%d inactivity timeout (state=%d)',k,tonumber(v.state)))
+			end
 			self:Kick(k)
 		end
 	end
@@ -79,21 +82,39 @@ function NETWORK:Add(csock, version, state)
 	hook.RunMultiple(self, self.operations.Connect, csock)
 end
 
+-- Continuous movement/input packets would produce a log line every tick.
+local quietPackets = {
+	packet_tick_end=true, packet_position=true, packet_position_look=true,
+	packet_look=true, packet_flying=true, packet_player_input=true,
+	packet_vehicle_move=true, packet_steer_boat=true
+}
+
 function NETWORK:TryReadPacket(csock, packet)
 	local success, res = pcall(packet.Read, packet, self.socket, csock)
 
 	if not success then
-		self:Kick(csock)
+		print(string.format('[network/ERROR] fd=%d decode %s: %s',csock,packet.name,tostring(res)))
+		if self.clients[csock] then self:Kick(csock) end
 
 		return
 	end
 
-	if res then
+	if res and self.clients[csock] then
 		self.clients[csock].time = c.time(nil)
 		self.packets[csock] = nil
 
-		if hook.RunNamed(self.packetHandler, packet.name, csock, packet) == false then
-			self:Kick(csock)
+		if self.debugPackets and not quietPackets[packet.name] then
+			print(string.format('[network/DEBUG] fd=%d <- %s (%d body bytes)',csock,packet.name,packet.length))
+		end
+		local handled, result = pcall(hook.RunNamed, self.packetHandler, packet.name, csock, packet)
+		if not handled then
+			print(string.format('[network/ERROR] fd=%d handler %s: %s',csock,packet.name,tostring(result)))
+		elseif result == false and self.worldTest and self.clients[csock]
+			and self.clients[csock].state >= protocol.states.login then
+			print(string.format('[network/WARN] fd=%d handler rejected %s',csock,packet.name))
+		end
+		if not handled or result == false then
+			if self.clients[csock] then self:Kick(csock) end
 
 			return
 		end
@@ -103,7 +124,8 @@ end
 function NETWORK:WritePacket(csock, packet)
 	local state = self.clients[csock]
 
-	protocol.Write(self.socket, csock, tonumber(state.protocol) or 0, state.state, packet)
+	if not state then return false end
+	return protocol.Write(self.socket, csock, tonumber(state.protocol) or 0, state.state, packet)
 end
 
 function NETWORK:Attach()
@@ -117,7 +139,7 @@ function NETWORK:Attach()
 			self.clients[clientfd] = nil
 			self.packets[clientfd] = nil
 
-			hook.RunMultiple(self, self.operations.Kick, clientfd)
+			hook.RunMultiple(self, self.operations.Kick, clientfd, reason)
 		elseif operation == self.socket.operations.Read then
 			local packet = self.packets[clientfd]
 			local client = self.clients[clientfd]
@@ -134,8 +156,11 @@ function NETWORK:Attach()
 				if success and res then
 					self.packets[clientfd] = res
 					self:TryReadPacket(clientfd, res)
-				elseif res == false then
-					self:Kick(clientfd)
+				elseif not success or res == false then
+					if not success or self.worldTest then
+						print(string.format('[network/WARN] fd=%d packet header rejected (state=%d): %s',clientfd,tonumber(client.state),tostring(res)))
+					end
+					if self.clients[clientfd] then self:Kick(clientfd) end
 				end
 			end
 		end
