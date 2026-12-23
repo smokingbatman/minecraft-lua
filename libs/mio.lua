@@ -41,8 +41,12 @@ function mio.openDir(name)
 		return error(string.format('Cant open directory %s, errno is %i', name, ffi.errno()))
 	end
 
-	---@diagnostic disable-next-line: param-type-mismatch
-	return ffi.gc(obj, c.closedir)
+	return obj
+end
+
+---@param dir POINTER
+function mio.closeDir(dir)
+	return c.closedir(dir)
 end
 
 ---@param dir POINTER
@@ -54,7 +58,7 @@ function mio.readDir(dir)
 end
 
 ---@return string[]
-function mio.entries(dir)
+function mio.entriesDir(dir)
 	local array = {}
 
 	local dirent = mio.readDir(dir)
@@ -69,6 +73,17 @@ function mio.entries(dir)
 	end
 
 	return array
+end
+
+---@param name string
+function mio.entries(name)
+	local dir = mio.openDir(name)
+
+	local arr = mio.entriesDir(dir)
+
+	mio.closeDir(dir)
+
+	return arr
 end
 
 return mio

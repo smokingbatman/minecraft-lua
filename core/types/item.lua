@@ -9,6 +9,7 @@ local protocol = require 'libs.protocol'
 ---@field maxDurability integer
 ---@field enchantCategoriesCount integer
 ---@field repairWithCount integer
+---@field repairWith integer[]
 
 ffi.cdef([[
 	struct item_data {
@@ -17,6 +18,7 @@ ffi.cdef([[
 		uint16_t maxDurability;
 		uint8_t enchantCategoriesCount;
 		uint8_t repairWithCount;
+		uint16_t repairWith[?];
 	}
 ]])
 
@@ -27,12 +29,16 @@ item.items = {}
 
 ---@type table<integer, string[]>
 item.enchantCategories = {}
----@type table<integer, ffi.cdata*>
-item.repairWith = {}
 
 ---Protocol id to protocol-independant id
+---This is not fallback, this is 1-to-1 mappings
 ---@type table<integer, table<integer, integer>>
 item.idMappings = {}
+
+---And this IS fallback mappings
+---It maps protocol-independant id to some random protocol id
+---@type table<integer, table<integer, integer>>
+item.fallBackMappings = {}
 
 ---Protocol independant id to protocol id
 ---@type table<integer, table<integer, integer>>
@@ -103,23 +109,24 @@ end
 ---@param protocolVersion integer
 function item.parseProtocol(tab, protocolVersion)
 	--- First, we just create/modify the items
-
 	for _, v in ipairs(tab) do
 		if v.name then
 			local id = item.registerId(v.name)
-			---@class item_data
-			local itemData = item.items[id] or ffi.new('struct item_data')
 
-			itemData.id = id
+			if not item.items[id] then
+				---@class item_data
+				local itemData = ffi.new('struct item_data', v.repairWith and #v.repairWith or 0)
+				itemData.id = id
 
-			itemData.stackSize = v.stackSize or 1
-			itemData.maxDurability = v.maxDurability or 1
-			itemData.enchantCategoriesCount = v.enchantCategories and #v.enchantCategories or 0
-			itemData.repairWithCount = v.repairWith and #v.repairWith or 0
+				itemData.stackSize = v.stackSize or 1
+				itemData.maxDurability = v.maxDurability or 1
+				itemData.enchantCategoriesCount = v.enchantCategories and #v.enchantCategories or 0
+				itemData.repairWithCount = v.repairWith and #v.repairWith or 0
 
-			item.items[id] = itemData
+				item.items[id] = itemData
 
-			item.enchantCategories[id] = v.enchantCategories
+				item.enchantCategories[id] = v.enchantCategories
+			end
 
 			item.registerMapping(protocolVersion, v.id, id)
 		end
@@ -128,34 +135,48 @@ function item.parseProtocol(tab, protocolVersion)
 	--- Second pass for repairWith stuff
 	for _, v in ipairs(tab) do
 		if v.name and v.repairWith then
-			---
-			local arr = ffi.new('uint16_t[?]', #v.repairWith)
+			local itemData = item.items[item.getId(v.name)]
 
 			for k, v1 in ipairs(v.repairWith) do
-				arr[k - 1] = item.getId(v1)
+				itemData.repairWith[k - 1] = item.getId(v1)
 			end
-
-			item.repairWith[item.getId(v.name)] = arr
 		end
 	end
 end
 
-function item.load()
-	local dir = mio.openDir('./items')
-
-	for _, v in ipairs(mio.entries(dir)) do
+function item.loadItems()
+	for _, v in ipairs(mio.entries('./items')) do
 		local match = string.match(v, '^(%d+)%.json$')
 
 		if match and tonumber(match) and protocol.allowedProtocols[tonumber(match)] then
 			local file = io.open('./items/' .. v)
 
 			if file then
-				print('Loaded items from protocol', tonumber(match))
 				local tab = json.decode(file:read("*a"))
 				item.parseProtocol(tab, tonumber(match) --[[@as integer]])
+				print('Loaded items from protocol', tonumber(match))
+				file:close()
 			end
 		end
 	end
+end
+
+function item.mapFallbacks()
+	for i = 0, item.totalIds - 1 do
+		for k, v in pairs(item.inverseIdMappings) do -- We cant do this with protocol.allowedProtocols since we dont even know items are present on this protocol lol...
+			local mapping = v[i]
+
+			if not mapping then
+				item.fallBackMappings[k] = item.fallBackMappings[k] or {}
+				item.fallBackMappings[k][i] = v[math.random(0, #v)]
+			end
+		end
+	end
+end
+
+function item.load()
+	item.loadItems()
+	item.mapFallbacks()
 end
 
 return item

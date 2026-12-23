@@ -6,10 +6,9 @@ local protocol = require 'libs.protocol'
 ---@field state connection_states
 ---@field time INT --Last time since packet received
 
-
 ---@class ffi.C
 ---@field time fun(tloc : POINTER): ffi.cdata*
-local c = ffi.C
+local c        = ffi.C
 
 ffi.cdef([[
 	struct socket_state {

@@ -70,11 +70,9 @@ function material.parseProtocol(tab, protocolVersion)
 		local id = material.registerId(k)
 
 		---@class material_data
-		local data = ffi.new('struct material_data')
+		local data = material.materials[id] or ffi.new('struct material_data')
 
 		data.id = id
-		data.itemCount = #v
-
 		material.materialData[id] = material.materialData[id] or {}
 		for k1, v1 in pairs(v) do
 			if tonumber(k1) then
@@ -82,22 +80,33 @@ function material.parseProtocol(tab, protocolVersion)
 				material.materialData[id][itemId] = v1
 			end
 		end
+
+		local count = 0
+		for _ in pairs(material.materialData[id]) do count = count + 1 end
+		data.itemCount = count
 	end
 end
 
-function material.load()
-	local dir = mio.openDir('./materials')
+---@param id integer
+---@param itemId integer
+function material.getEfficiency(id, itemId)
+	local itemData = material.materialData[id]
 
-	for _, v in ipairs(mio.entries(dir)) do
+	return itemData and itemData[itemId]
+end
+
+function material.load()
+	for _, v in ipairs(mio.entries('./materials')) do
 		local match = string.match(v, '^(%d+)%.json$')
 
 		if match and tonumber(match) and protocol.allowedProtocols[tonumber(match)] then
 			local file = io.open('./materials/' .. v)
 
 			if file then
-				print('Loaded materials from protocol', tonumber(match))
 				local tab = json.decode(file:read("*a"))
 				material.parseProtocol(tab, tonumber(match) --[[@as integer]])
+				print('Loaded materials from protocol', tonumber(match))
+				file:close()
 			end
 		end
 	end

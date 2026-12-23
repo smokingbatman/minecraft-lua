@@ -1,8 +1,6 @@
-local hook                  = require 'libs.hooks'
-local protocol              = require 'libs.protocol'
-local json                  = require 'libs.json'
-
-local MAX_TIME_BEFORE_CLOSE = 10
+local hook                = require 'libs.hooks'
+local protocol            = require 'libs.protocol'
+local json                = require 'libs.json'
 
 ---@class login_socket : ffi.cdata*
 ---@field time integer
@@ -12,18 +10,18 @@ local MAX_TIME_BEFORE_CLOSE = 10
 ---@field sockets table<integer, login_state>
 ---@field network Network
 ---@field template JSON_TEMPLATE
-local LOGIN                 = {}
-LOGIN.__index               = LOGIN
+local LOGIN               = {}
+LOGIN.__index             = LOGIN
 
 ---@enum login_state
-LOGIN.states                = {
+LOGIN.states              = {
 	handshaked = 0,    -- Basically just started, for every connection state
 
 	statusRequest = 0, -- wait for Status Request
 	statusPingRequest = 1 -- Wait for ping request
 }
 
-LOGIN.templateConstructor   = {
+LOGIN.templateConstructor = {
 	online = false,
 	kind = "Java",
 	version = {
@@ -57,7 +55,7 @@ LOGIN.templateConstructor   = {
 	is_modded = false
 }
 
-LOGIN.defaultState          = LOGIN.states.handshaked
+LOGIN.defaultState        = LOGIN.states.handshaked
 
 ---@param csock integer
 ---@param state login_state

@@ -208,14 +208,16 @@ end
 ---TODO: Refactor (dont use ffi for that shit)
 ---@param str string
 function json.decode(str)
-	local buffer = ffi.new('const unsigned char[?]', #str + 1, str)
-	return json.decodeBuffer(buffer, #str)
+	local buffer = ffi.cast('const char*', str)
+	local decodedStr = json.decodeBuffer(buffer, #str)
+	str = str .. '' -- So it wont be deleted right after
+	return decodedStr
 end
 
 ---@param buff POINTER
 ---@param length INT
 local function findStrLength(buff, length)
-	local newBuff = ffi.cast('unsigned char*', buff)
+	local newBuff = ffi.cast('const unsigned char*', buff)
 
 	if newBuff[0] == 34 then
 		return 0
@@ -258,7 +260,7 @@ end
 local function tryDecodeString(buff, length)
 	---@diagnostic disable-next-line: return-type-mismatch
 	if buff == nil then return error('Could not decode string'), 0 end
-	local startBuff = ffi.cast('unsigned char*', buff) + 1
+	local startBuff = ffi.cast('const unsigned char*', buff) + 1
 	length = length - 1
 
 	local strLength = findStrLength(startBuff, length)
@@ -351,7 +353,7 @@ local WHITESPACE = ' \t\n\r'
 local function tryDecodeArray(buff, length)
 	local array = {}
 
-	local startBuff = ffi.cast('unsigned char*', buff) + 1
+	local startBuff = ffi.cast('const unsigned char*', buff) + 1
 	length = length - 1
 
 	local start = 0
@@ -395,7 +397,7 @@ end
 local function tryDecodeObject(buff, length)
 	local object = {}
 
-	local startBuff = ffi.cast('unsigned char*', buff) + 1
+	local startBuff = ffi.cast('const unsigned char*', buff) + 1
 	length = length - 1
 
 	local start = 0
@@ -502,6 +504,14 @@ function json.decodeBuffer(buff, length)
 	end
 
 	return error('Could not decode JSON'), 0
+end
+
+local json2 = {}
+
+function json2.decode(str)
+end
+
+function json2.decodeString(str, index)
 end
 
 return json

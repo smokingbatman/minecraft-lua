@@ -109,19 +109,18 @@ function protocol.addPacket(packet, name, group, toServer, toClient)
 end
 
 function protocol.loadMappings()
-	local dir = mio.openDir('./protocols')
-
-	for _, v in ipairs(mio.entries(dir)) do
+	for _, v in ipairs(mio.entries('./protocols')) do
 		local match = string.match(v, '^(%d+)%.json$')
 
 		if match and tonumber(match) then
 			local file = io.open('./protocols/' .. v)
 
 			if file then
-				print('Loaded protocol mappings from protocol', tonumber(match))
 				protocol.allowedProtocols[tonumber(match)] = true
 				local tab = json.decode(file:read("*a"))
 				protocol.parseMappings(tab, tonumber(match) or 0)
+				print('Loaded protocol mappings from protocol', tonumber(match))
+				file:close()
 			end
 		end
 	end
@@ -139,8 +138,11 @@ function protocol.loadVersions()
 
 			if protocol.allowedProtocols[protocolVersion] then
 				protocol.minecraftVersions[protocolVersion] = minecraftVersion
+				print('Loaded version', protocolVersion)
 			end
 		end
+
+		file:close()
 	end
 end
 
@@ -151,13 +153,11 @@ function protocol.load()
 end
 
 function protocol.loadPackets()
-	local dir = mio.openDir('./packets')
-
-	for _, v in ipairs(mio.entries(dir)) do
+	for _, v in ipairs(mio.entries('./packets')) do
 		local match = string.match(v, '^(.-)%.lua$')
 		if match and match then
-			print('Loaded packet', v)
 			require('packets/' .. match)
+			print('Loaded packet', v)
 		end
 	end
 end
